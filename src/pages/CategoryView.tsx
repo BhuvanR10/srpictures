@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect, Component, type ReactNode } from 'react';
+import { useState, useMemo, useEffect, useRef, useCallback, Component, type ReactNode } from 'react';
 import { lazy, Suspense } from 'react';
 import { preloadDomeImages } from '../lib/domeImageCache';
 import ApertureLoader from '../components/ApertureLoader';
@@ -211,17 +211,61 @@ export default function CategoryView() {
   const currentImage: CategoryImage | undefined =
     lightboxIndex !== null ? jumbledImages[lightboxIndex] : undefined;
 
-  const handleNext = () => {
+  const [slideDirection, setSlideDirection] = useState<'left' | 'right' | null>(null);
+  const lastSwipeTime = useRef<number>(0);
+
+  const handleNext = useCallback(() => {
     if (lightboxIndex === null || jumbledImages.length === 0) return;
+    const now = Date.now();
+    if (now - lastSwipeTime.current < 220) return;
+    lastSwipeTime.current = now;
+    setSlideDirection('left');
     setLightboxIndex((prev) => ((prev ?? 0) + 1) % jumbledImages.length);
-  };
+  }, [lightboxIndex, jumbledImages.length]);
 
-  const handlePrev = () => {
+  const handlePrev = useCallback(() => {
     if (lightboxIndex === null || jumbledImages.length === 0) return;
+    const now = Date.now();
+    if (now - lastSwipeTime.current < 220) return;
+    lastSwipeTime.current = now;
+    setSlideDirection('right');
     setLightboxIndex((prev) => ((prev ?? 0) - 1 + jumbledImages.length) % jumbledImages.length);
+  }, [lightboxIndex, jumbledImages.length]);
+
+  // Touch gesture support: Slide by finger to navigate next/previous images on mobile
+  const touchStartX = useRef<number | null>(null);
+  const touchStartY = useRef<number | null>(null);
+
+  const handleTouchStart = (e: React.TouchEvent) => {
+    if (e.touches.length === 1) {
+      touchStartX.current = e.touches[0].clientX;
+      touchStartY.current = e.touches[0].clientY;
+    }
   };
 
-  // Desktop keyboard navigation: right and left arrow keys to navigate images, Escape to close
+  const handleTouchEnd = (e: React.TouchEvent) => {
+    if (touchStartX.current === null || touchStartY.current === null) return;
+    if (e.changedTouches.length === 1) {
+      const diffX = touchStartX.current - e.changedTouches[0].clientX;
+      const diffY = touchStartY.current - e.changedTouches[0].clientY;
+      const minSwipeDistance = 35;
+
+      // Only trigger if horizontal swipe is dominant over vertical movement
+      if (Math.abs(diffX) > Math.abs(diffY) && Math.abs(diffX) > minSwipeDistance) {
+        if (diffX > 0) {
+          // Swiped finger left -> Next image
+          handleNext();
+        } else {
+          // Swiped finger right -> Previous image
+          handlePrev();
+        }
+      }
+    }
+    touchStartX.current = null;
+    touchStartY.current = null;
+  };
+
+  // Keyboard navigation: right and left arrow keys to navigate images, Escape to close
   useEffect(() => {
     if (lightboxIndex === null || jumbledImages.length === 0) return;
 
@@ -233,10 +277,10 @@ export default function CategoryView() {
 
       if (e.key === 'ArrowRight' || e.key === 'Right') {
         e.preventDefault();
-        setLightboxIndex((prev) => ((prev ?? 0) + 1) % jumbledImages.length);
+        handleNext();
       } else if (e.key === 'ArrowLeft' || e.key === 'Left') {
         e.preventDefault();
-        setLightboxIndex((prev) => ((prev ?? 0) - 1 + jumbledImages.length) % jumbledImages.length);
+        handlePrev();
       } else if (e.key === 'Escape') {
         e.preventDefault();
         setLightboxIndex(null);
@@ -245,7 +289,7 @@ export default function CategoryView() {
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [lightboxIndex, jumbledImages.length]);
+  }, [lightboxIndex, handleNext, handlePrev]);
 
   return (
     <>
@@ -419,7 +463,7 @@ export default function CategoryView() {
         )}
       </section>
 
-      {/* Fullscreen Lightbox Modal */}
+      {/* Fullscreen Lightbox Modal with Mobile Finger Slide Support */}
       <AnimatePresence>
         {currentImage && (
           <motion.div
@@ -427,7 +471,9 @@ export default function CategoryView() {
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             onClick={() => setLightboxIndex(null)}
-            className="fixed inset-0 z-[9999] bg-black/95 backdrop-blur-2xl flex flex-col justify-between p-4 sm:p-8 select-none"
+            onTouchStart={handleTouchStart}
+            onTouchEnd={handleTouchEnd}
+            className="fixed inset-0 z-[9999] bg-black/95 backdrop-blur-2xl flex flex-col justify-between p-4 sm:p-8 select-none touch-pan-y"
           >
             <div
               className="flex items-center justify-between z-10"
@@ -439,6 +485,9 @@ export default function CategoryView() {
                 <span>Frame {(lightboxIndex ?? 0) + 1} / {category.images.length}</span>
                 <span className="hidden md:inline-flex items-center gap-1.5 text-[10px] text-neutral-400 bg-white/10 px-2.5 py-0.5 rounded-full ml-2 border border-white/10">
                   <span className="text-amber-400">←</span> / <span className="text-amber-400">→</span> keys to navigate • ESC to exit
+                </span>
+                <span className="md:hidden inline-flex items-center gap-1 text-[10px] text-amber-400 bg-amber-400/10 px-2 py-0.5 rounded-full border border-amber-400/20 font-sans normal-case tracking-normal">
+                  Swipe to slide
                 </span>
               </div>
               <button
@@ -452,31 +501,58 @@ export default function CategoryView() {
             </div>
 
             <div
-              className="relative flex-1 flex items-center justify-center my-auto w-full max-h-[80vh] px-4 sm:px-12"
+              className="relative flex-1 flex items-center justify-center my-auto w-full max-h-[80vh] px-2 sm:px-12 overflow-hidden"
               onClick={(e) => e.stopPropagation()}
             >
               {category.images.length > 1 && (
                 <button
                   type="button"
                   onClick={handlePrev}
-                  className="absolute left-2 sm:left-4 z-20 w-11 h-11 rounded-full bg-white/5 hover:bg-white text-white hover:text-black border border-white/15 flex items-center justify-center transition-all shadow-xl backdrop-blur-md cursor-pointer"
+                  className="absolute left-2 sm:left-4 z-20 w-11 h-11 rounded-full bg-white/5 hover:bg-white text-white hover:text-black border border-white/15 flex items-center justify-center transition-all shadow-xl backdrop-blur-md cursor-pointer active:scale-95"
                   aria-label="Previous image"
                 >
                   <ChevronLeft size={22} />
                 </button>
               )}
 
-              <img
-                src={currentImage.src}
-                alt={currentImage.alt || category.name}
-                className="max-h-[75vh] max-w-[85vw] rounded-2xl border border-white/15 shadow-2xl object-contain"
-              />
+              <AnimatePresence mode="wait" initial={false}>
+                <motion.img
+                  key={currentImage.src}
+                  src={currentImage.src}
+                  alt={currentImage.alt || category.name}
+                  draggable={false}
+                  drag="x"
+                  dragConstraints={{ left: 0, right: 0 }}
+                  dragElastic={0.65}
+                  onDragEnd={(_, { offset, velocity }) => {
+                    const swipeThreshold = 35;
+                    if (offset.x < -swipeThreshold || velocity.x < -250) {
+                      handleNext();
+                    } else if (offset.x > swipeThreshold || velocity.x > 250) {
+                      handlePrev();
+                    }
+                  }}
+                  initial={{
+                    opacity: 0,
+                    x: slideDirection === 'left' ? 45 : slideDirection === 'right' ? -45 : 0,
+                    scale: 0.96,
+                  }}
+                  animate={{ opacity: 1, x: 0, scale: 1 }}
+                  exit={{
+                    opacity: 0,
+                    x: slideDirection === 'left' ? -45 : slideDirection === 'right' ? 45 : 0,
+                    scale: 0.96,
+                  }}
+                  transition={{ type: 'spring', stiffness: 350, damping: 32 }}
+                  className="max-h-[75vh] max-w-[88vw] rounded-2xl border border-white/15 shadow-2xl object-contain select-none cursor-grab active:cursor-grabbing touch-none will-change-transform"
+                />
+              </AnimatePresence>
 
               {category.images.length > 1 && (
                 <button
                   type="button"
                   onClick={handleNext}
-                  className="absolute right-2 sm:right-4 z-20 w-11 h-11 rounded-full bg-white/5 hover:bg-white text-white hover:text-black border border-white/15 flex items-center justify-center transition-all shadow-xl backdrop-blur-md cursor-pointer"
+                  className="absolute right-2 sm:right-4 z-20 w-11 h-11 rounded-full bg-white/5 hover:bg-white text-white hover:text-black border border-white/15 flex items-center justify-center transition-all shadow-xl backdrop-blur-md cursor-pointer active:scale-95"
                   aria-label="Next image"
                 >
                   <ChevronRight size={22} />
@@ -484,14 +560,20 @@ export default function CategoryView() {
               )}
             </div>
 
-            {currentImage.caption && (
-              <div
-                className="border-t border-white/10 pt-4 text-center z-10"
-                onClick={(e) => e.stopPropagation()}
-              >
-                <p className="text-sm text-neutral-300 font-medium">{currentImage.caption}</p>
+            {/* Mobile Guidance Bar */}
+            <div
+              className="z-10 flex flex-col items-center justify-center gap-1.5 pt-2"
+              onClick={(e) => e.stopPropagation()}
+            >
+              {currentImage.caption && (
+                <p className="text-sm text-neutral-300 font-medium text-center">{currentImage.caption}</p>
+              )}
+              <div className="md:hidden flex items-center justify-center gap-2 text-neutral-400 text-[11px] tracking-wide">
+                <span className="text-amber-400">‹</span>
+                <span>Slide finger left or right</span>
+                <span className="text-amber-400">›</span>
               </div>
-            )}
+            </div>
           </motion.div>
         )}
       </AnimatePresence>

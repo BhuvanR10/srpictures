@@ -1366,11 +1366,12 @@ export const InvertedDome: React.FC<InvertedDomeProps> = ({
         e.clientX - clickTrack.x,
         e.clientY - clickTrack.y
       );
+      const tapThreshold = e.pointerType === "touch" ? 24 : 8;
       if (
         clickTrack.armed &&
         e.type === "pointerup" &&
-        moveDist < 6 &&
-        performance.now() - clickTrack.time < 500
+        moveDist < tapThreshold &&
+        performance.now() - clickTrack.time < 600
       ) {
         const hitIdx = hitTest(e.clientX, e.clientY);
         if (hitIdx !== null) {
@@ -1421,6 +1422,58 @@ export const InvertedDome: React.FC<InvertedDomeProps> = ({
     validImages,
   ]);
 
+  // Slide animation and touch swipe controls for expanded preview
+  const [slideDirection, setSlideDirection] = useState<'left' | 'right' | null>(null);
+  const lastDomeSwipeTime = useRef<number>(0);
+
+  const handleDomeNext = useCallback(() => {
+    if (activeImageIndex === null || validImages.length === 0) return;
+    const now = Date.now();
+    if (now - lastDomeSwipeTime.current < 220) return;
+    lastDomeSwipeTime.current = now;
+    setSlideDirection('left');
+    setActiveImageIndex((prev) => (prev !== null ? (prev + 1) % validImages.length : null));
+  }, [activeImageIndex, validImages.length]);
+
+  const handleDomePrev = useCallback(() => {
+    if (activeImageIndex === null || validImages.length === 0) return;
+    const now = Date.now();
+    if (now - lastDomeSwipeTime.current < 220) return;
+    lastDomeSwipeTime.current = now;
+    setSlideDirection('right');
+    setActiveImageIndex((prev) => (prev !== null ? (prev - 1 + validImages.length) % validImages.length : null));
+  }, [activeImageIndex, validImages.length]);
+
+  // Mobile touch gesture support: Slide by finger to navigate next/previous images
+  const domeTouchStartX = useRef<number | null>(null);
+  const domeTouchStartY = useRef<number | null>(null);
+
+  const handleDomeTouchStart = (e: React.TouchEvent) => {
+    if (e.touches.length === 1) {
+      domeTouchStartX.current = e.touches[0].clientX;
+      domeTouchStartY.current = e.touches[0].clientY;
+    }
+  };
+
+  const handleDomeTouchEnd = (e: React.TouchEvent) => {
+    if (domeTouchStartX.current === null || domeTouchStartY.current === null) return;
+    if (e.changedTouches.length === 1) {
+      const diffX = domeTouchStartX.current - e.changedTouches[0].clientX;
+      const diffY = domeTouchStartY.current - e.changedTouches[0].clientY;
+      const minSwipeDistance = 35;
+
+      if (Math.abs(diffX) > Math.abs(diffY) && Math.abs(diffX) > minSwipeDistance) {
+        if (diffX > 0) {
+          handleDomeNext();
+        } else {
+          handleDomePrev();
+        }
+      }
+    }
+    domeTouchStartX.current = null;
+    domeTouchStartY.current = null;
+  };
+
   // Keyboard navigation when image is selected: Left/Right arrow keys navigate, Escape closes
   useEffect(() => {
     if (activeImageIndex === null) return;
@@ -1434,15 +1487,15 @@ export const InvertedDome: React.FC<InvertedDomeProps> = ({
         setActiveImageIndex(null);
       } else if (e.key === "ArrowRight" || e.key === "Right") {
         e.preventDefault();
-        setActiveImageIndex((prev) => (prev !== null ? (prev + 1) % validImages.length : null));
+        handleDomeNext();
       } else if (e.key === "ArrowLeft" || e.key === "Left") {
         e.preventDefault();
-        setActiveImageIndex((prev) => (prev !== null ? (prev - 1 + validImages.length) % validImages.length : null));
+        handleDomePrev();
       }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [activeImageIndex, validImages.length]);
+  }, [activeImageIndex, handleDomeNext, handleDomePrev]);
 
   const activeSrc =
     openOnClick && activeImageIndex !== null
@@ -1547,7 +1600,7 @@ export const InvertedDome: React.FC<InvertedDomeProps> = ({
         </div>
       )}
 
-      {/* Internal Lightbox Modal (if openOnClick is true) */}
+      {/* Internal Lightbox Modal with Mobile Finger Slide Support (if openOnClick is true) */}
       <AnimatePresence>
         {activeSrc && (
           <motion.div
@@ -1555,29 +1608,88 @@ export const InvertedDome: React.FC<InvertedDomeProps> = ({
             role="dialog"
             aria-modal="true"
             aria-label="Expanded gallery preview"
-            className="absolute inset-0 z-50 flex cursor-zoom-out items-center justify-center bg-black/85 p-6 backdrop-blur-xl sm:p-12"
+            className="absolute inset-0 z-50 flex cursor-zoom-out items-center justify-center bg-black/90 p-4 sm:p-12 backdrop-blur-xl select-none touch-pan-y"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.25, ease: "easeOut" }}
             onClick={() => setActiveImageIndex(null)}
+            onTouchStart={handleDomeTouchStart}
+            onTouchEnd={handleDomeTouchEnd}
           >
-            <motion.img
-              src={activeSrc}
-              alt="Gallery Preview"
-              draggable={false}
-              className="max-h-full max-w-full cursor-default object-contain shadow-2xl"
-              style={{ borderRadius: Math.max(borderRadius, 0) }}
-              initial={{ opacity: 0, scale: 0.88 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0, scale: 0.94 }}
-              transition={{ type: "spring", stiffness: 320, damping: 30 }}
-              onClick={(e) => e.stopPropagation()}
-            />
+            {validImages.length > 1 && (
+              <button
+                type="button"
+                aria-label="Previous image"
+                className="absolute left-3 sm:left-6 z-20 flex h-11 w-11 cursor-pointer items-center justify-center rounded-full bg-white/10 text-white backdrop-blur-md transition-all hover:bg-white hover:text-black border border-white/15 active:scale-95 shadow-xl text-xl"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  handleDomePrev();
+                }}
+              >
+                ‹
+              </button>
+            )}
+
+            <AnimatePresence mode="wait" initial={false}>
+              <motion.img
+                key={activeSrc}
+                src={activeSrc}
+                alt="Gallery Preview"
+                draggable={false}
+                drag="x"
+                dragConstraints={{ left: 0, right: 0 }}
+                dragElastic={0.65}
+                onDragEnd={(_, { offset, velocity }) => {
+                  const swipeThreshold = 35;
+                  if (offset.x < -swipeThreshold || velocity.x < -250) {
+                    handleDomeNext();
+                  } else if (offset.x > swipeThreshold || velocity.x > 250) {
+                    handleDomePrev();
+                  }
+                }}
+                className="max-h-[80vh] max-w-[88vw] cursor-grab active:cursor-grabbing object-contain shadow-2xl select-none touch-none will-change-transform"
+                style={{ borderRadius: Math.max(borderRadius, 0) }}
+                initial={{
+                  opacity: 0,
+                  x: slideDirection === 'left' ? 45 : slideDirection === 'right' ? -45 : 0,
+                  scale: 0.96,
+                }}
+                animate={{ opacity: 1, x: 0, scale: 1 }}
+                exit={{
+                  opacity: 0,
+                  x: slideDirection === 'left' ? -45 : slideDirection === 'right' ? 45 : 0,
+                  scale: 0.96,
+                }}
+                transition={{ type: "spring", stiffness: 350, damping: 32 }}
+                onClick={(e) => e.stopPropagation()}
+              />
+            </AnimatePresence>
+
+            {validImages.length > 1 && (
+              <button
+                type="button"
+                aria-label="Next image"
+                className="absolute right-3 sm:right-6 z-20 flex h-11 w-11 cursor-pointer items-center justify-center rounded-full bg-white/10 text-white backdrop-blur-md transition-all hover:bg-white hover:text-black border border-white/15 active:scale-95 shadow-xl text-xl"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  handleDomeNext();
+                }}
+              >
+                ›
+              </button>
+            )}
+
+            <div className="absolute bottom-5 left-0 right-0 flex justify-center pointer-events-none">
+              <span className="sm:hidden inline-flex items-center gap-1 text-[11px] text-neutral-400 bg-white/10 px-3 py-1 rounded-full border border-white/15 backdrop-blur-md">
+                Slide finger to browse
+              </span>
+            </div>
+
             <button
               type="button"
               aria-label="Close preview"
-              className="absolute top-5 right-5 flex h-10 w-10 cursor-pointer items-center justify-center rounded-full bg-white/10 text-white transition-colors hover:bg-white/20 focus:outline-none"
+              className="absolute top-5 right-5 flex h-10 w-10 cursor-pointer items-center justify-center rounded-full bg-white/10 text-white transition-colors hover:bg-white/20 focus:outline-none z-20"
               onClick={() => setActiveImageIndex(null)}
             >
               ✕
