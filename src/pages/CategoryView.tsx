@@ -57,12 +57,12 @@ export default function CategoryView() {
   const { slug } = useParams<{ slug: string }>();
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
   const [domeLoaded, setDomeLoaded] = useState(false);
-  const [isMobileFullscreen, setIsMobileFullscreen] = useState(false);
+  const [isFullscreen, setIsFullscreen] = useState(false);
   const isMobileScreen = typeof window !== 'undefined' && window.innerWidth < 768;
 
-  // Prevent background scrolling when mobile fullscreen dome or lightbox modal is active
+  // Prevent background scrolling when fullscreen dome or lightbox modal is active
   useEffect(() => {
-    if (isMobileFullscreen || lightboxIndex !== null) {
+    if (isFullscreen || lightboxIndex !== null) {
       const origOverflow = document.body.style.overflow;
       document.body.style.overflow = 'hidden';
       document.documentElement.style.overflow = 'hidden';
@@ -71,7 +71,20 @@ export default function CategoryView() {
         document.documentElement.style.overflow = '';
       };
     }
-  }, [isMobileFullscreen, lightboxIndex]);
+  }, [isFullscreen, lightboxIndex]);
+
+  // ESC key to exit fullscreen dome on desktop if lightbox is not active
+  useEffect(() => {
+    if (!isFullscreen || lightboxIndex !== null) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        setIsFullscreen(false);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isFullscreen, lightboxIndex]);
 
   const category = CATEGORIES_DATA.find((c) => c.slug === slug || c.id === slug);
 
@@ -335,11 +348,12 @@ export default function CategoryView() {
                     <span>→</span>
                   </a>
 
-                  {/* Mobile Only: Fit to Full Screen Button */}
+                  {/* Full Screen Dome Button (Desktop & Mobile) */}
                   <button
                     type="button"
-                    onClick={() => setIsMobileFullscreen(true)}
-                    className="md:hidden inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full bg-white/10 hover:bg-white/20 active:bg-white/30 text-white font-mono text-xs border border-white/20 shadow-lg backdrop-blur-md transition-all active:scale-95 cursor-pointer"
+                    onClick={() => setIsFullscreen(true)}
+                    className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full bg-white/10 hover:bg-white/20 active:bg-white/30 text-white font-mono text-xs border border-white/20 shadow-lg backdrop-blur-md transition-all active:scale-95 cursor-pointer hover:border-amber-400/40"
+                    title="Fit 3D Dome to Full Screen"
                   >
                     <Maximize2 size={13} className="text-amber-400" />
                     <span>Fit to Full Screen</span>
@@ -358,42 +372,48 @@ export default function CategoryView() {
       {/* Gallery Content — Full-bleed inverted dome, no padding container */}
       <section className="pb-0">
         {category.images.length > 0 ? (
-          /* Full-viewport interactive dome — with Mobile Fullscreen Fit */
+          /* Full-viewport interactive dome — with Fullscreen Fit */
           <div
             className={`w-full transition-all duration-300 ${
-              isMobileFullscreen
+              isFullscreen
                 ? 'fixed inset-0 z-[1000] w-screen h-[100dvh] bg-black m-0 p-0'
                 : 'relative'
             }`}
             style={
-              isMobileFullscreen
+              isFullscreen
                 ? { height: '100dvh', width: '100vw', minHeight: '100dvh', maxHeight: '100dvh' }
                 : { height: 'calc(100vh - 220px)', minHeight: 560, maxHeight: 960 }
             }
           >
-            {/* Mobile Only: Floating 'Fit Screen' button when in standard view */}
-            {!isMobileFullscreen && domeLoaded && (
+            {/* Floating 'Fit Screen' button when in standard view */}
+            {!isFullscreen && domeLoaded && (
               <button
                 type="button"
-                onClick={() => setIsMobileFullscreen(true)}
-                className="md:hidden absolute top-4 right-4 z-30 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-black/75 hover:bg-black/90 active:bg-white active:text-black text-white font-mono text-[11px] uppercase tracking-wider border border-white/25 shadow-2xl backdrop-blur-md transition-all active:scale-95 cursor-pointer"
+                onClick={() => setIsFullscreen(true)}
+                className="absolute top-4 right-4 z-30 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-black/75 hover:bg-black/90 active:bg-white active:text-black text-white font-mono text-[11px] uppercase tracking-wider border border-white/25 shadow-2xl backdrop-blur-md transition-all active:scale-95 cursor-pointer hover:border-amber-400/50"
                 aria-label="Fit dome to full screen"
+                title="Fit dome to full screen"
               >
                 <Maximize2 size={13} className="text-amber-400" />
                 <span>Fit Screen</span>
               </button>
             )}
 
-            {/* Mobile Only: Top Bar in Fullscreen Mode */}
-            {isMobileFullscreen && (
-              <div className="md:hidden absolute top-4 inset-x-4 z-30 flex items-center justify-between pointer-events-none">
-                <div className="px-3.5 py-1.5 rounded-full bg-black/70 backdrop-blur-md border border-white/15 text-[11px] font-mono uppercase tracking-wider text-white">
-                  {category.name}
+            {/* Top Bar in Fullscreen Mode (Desktop & Mobile) */}
+            {isFullscreen && (
+              <div className="absolute top-4 inset-x-4 sm:inset-x-8 z-30 flex items-center justify-between pointer-events-none">
+                <div className="flex items-center gap-2">
+                  <div className="px-3.5 py-1.5 sm:px-4 sm:py-2 rounded-full bg-black/75 backdrop-blur-md border border-white/20 text-[11px] sm:text-xs font-mono uppercase tracking-wider text-white shadow-xl">
+                    {category.name}
+                  </div>
+                  <span className="hidden sm:inline-block px-3 py-1.5 rounded-full bg-black/60 backdrop-blur-md border border-white/10 text-[11px] font-mono text-neutral-400">
+                    Press ESC to exit
+                  </span>
                 </div>
                 <button
                   type="button"
-                  onClick={() => setIsMobileFullscreen(false)}
-                  className="pointer-events-auto inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-black/85 hover:bg-black text-white font-mono text-xs uppercase tracking-wider border border-white/30 shadow-2xl backdrop-blur-md transition-all active:scale-95 cursor-pointer"
+                  onClick={() => setIsFullscreen(false)}
+                  className="pointer-events-auto inline-flex items-center gap-1.5 px-4 py-2 sm:px-5 sm:py-2.5 rounded-full bg-black/85 hover:bg-white text-white hover:text-black font-mono text-xs uppercase tracking-wider border border-white/30 shadow-2xl backdrop-blur-md transition-all active:scale-95 cursor-pointer"
                   aria-label="Exit full screen"
                 >
                   <Minimize2 size={14} className="text-amber-400" />
