@@ -6,6 +6,15 @@ import MainButton from './MainButton';
 
 const pages: Array<[string, string]> = [['/', 'Home'], ['/about', 'About'], ['/reels', 'Reels'], ['/case-studies', 'Case Studies'], ['/categories', 'Categories'], ['/pricing', 'Pricing'], ['/contact', 'Contact'], ['/blog', 'Blog']];
 
+const bangaloreServices: Array<[string, string]> = [
+  ['/category/car-delivery', 'Car Delivery Shoots'],
+  ['/category/wedding', 'Wedding Cinematography'],
+  ['/category/pre-wedding', 'Pre-Wedding Shoots'],
+  ['/category/resort', 'Resort Cinema Films'],
+  ['/reels', '4K Cinematic Reels'],
+  ['/pricing', 'Pricing & Packages'],
+];
+
 const legalPages: Array<[string, string]> = [
   ['/privacy-policy', 'Privacy Policy (DPDP)'],
   ['/terms-of-service', 'Terms of Service'],
@@ -69,7 +78,13 @@ export default function Footer() {
                 <SocialLinks />
               </div>
               <div id="w-node-_4ea88ba4-5dbd-e916-1d69-e37341450b86-41450b6a" className="footer-content menu">
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 w-full">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-6 w-full">
+                  <div>
+                    <div className="text-size-regular text-color-secondary font-mono text-xs uppercase tracking-wider mb-2">Services (Bengaluru):</div>
+                    {bangaloreServices.map(([to, l]) => (
+                      <div className="link-wrapper" key={to}><LinkButton to={to}>{l}</LinkButton></div>
+                    ))}
+                  </div>
                   <div>
                     <div className="text-size-regular text-color-secondary font-mono text-xs uppercase tracking-wider mb-2">Pages:</div>
                     {pages.map(([to, l]) => (
@@ -110,6 +125,11 @@ export default function Footer() {
                 </div>
               </div>
             </div>
+          </div>
+          {/* Bangalore Local SEO Citation Bar */}
+          <div className="pt-8 pb-4 text-[11px] font-mono text-neutral-400 tracking-wide border-t border-white/5 leading-relaxed">
+            <span className="text-white/80 font-medium uppercase tracking-wider">Areas Served Across Bengaluru:</span>{' '}
+            Indiranagar · Koramangala · Whitefield · Jayanagar · HSR Layout · JP Nagar · Electronic City · Sadashivanagar · Malleshwaram · Hebbal · Yelahanka · MG Road · Lavelle Road · Bellandur · Sarjapur Road · Rajajinagar · Banashankari · Kalyan Nagar · Cunningham Road · Basavanagudi · Mysore · Coorg · Pan-India
           </div>
           <div className="dividing-line"></div>
           <div className="w-layout-grid footer-grid items-center">

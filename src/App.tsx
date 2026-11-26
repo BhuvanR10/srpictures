@@ -79,6 +79,7 @@ export default function App() {
               <Route path="/investment" element={<Pricing />} />
               <Route path="/contact" element={<Contact />} />
               <Route path="/blog" element={<Blog />} />
+              <Route path="/blog/:slug" element={<BlogPost />} />
               <Route path="/blog-post/:slug" element={<BlogPost />} />
               <Route path="/template-info/licenses" element={<Licenses />} />
               <Route path="/template-info/changelog" element={<Changelog />} />

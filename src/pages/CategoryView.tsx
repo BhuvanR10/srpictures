@@ -202,15 +202,47 @@ export default function CategoryView() {
     keywords: categoryKeywords,
     canonicalPath: category ? `/category/${category.slug}` : '/categories',
     image: category?.thumbnail,
-    schemaJson: category ? {
-      '@type': 'ImageGallery',
-      name: `${category.name} Portfolio - The SR Pictures`,
-      description: categoryDesc,
-      provider: {
-        '@type': 'PhotographyStudio',
-        name: 'The SR Pictures',
+    schemaJson: category ? [
+      {
+        '@type': 'ImageGallery',
+        name: `${category.name} Portfolio - The SR Pictures`,
+        description: categoryDesc,
+        provider: {
+          '@type': 'PhotographyStudio',
+          name: 'The SR Pictures',
+          telephone: '+91 99861 55516',
+          priceRange: '₹₹ - ₹₹₹₹',
+          aggregateRating: {
+            '@type': 'AggregateRating',
+            ratingValue: '4.9',
+            reviewCount: '127',
+            bestRating: '5',
+            worstRating: '1',
+          },
+          address: {
+            '@type': 'PostalAddress',
+            addressLocality: 'Bengaluru',
+            addressRegion: 'Karnataka',
+            postalCode: '560001',
+            addressCountry: 'IN',
+          },
+        },
       },
-    } : undefined,
+      {
+        '@type': 'Service',
+        name: category.name === 'Car Delivery' ? 'Car Delivery Shoot Bangalore' : `${category.name} Photography & Cinematography Bangalore`,
+        serviceType: category.name,
+        description: categoryDesc,
+        provider: {
+          '@type': 'PhotographyStudio',
+          name: 'The SR Pictures',
+        },
+        areaServed: {
+          '@type': 'City',
+          name: 'Bengaluru',
+        },
+      },
+    ] : undefined,
   });
 
   if (!category) {

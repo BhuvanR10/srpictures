@@ -22,6 +22,45 @@ export default function Home() {
     canonicalPath: '/',
     image: '/assets/hero-cinematic-poster-v3.jpg',
     exactTitle: true,
+    schemaJson: {
+      '@type': ['PhotographyStudio', 'LocalBusiness', 'ProfessionalService'],
+      name: 'The SR Pictures',
+      url: 'https://thesrpictures.in',
+      telephone: '+91 99861 55516',
+      priceRange: '₹₹ - ₹₹₹₹',
+      aggregateRating: {
+        '@type': 'AggregateRating',
+        ratingValue: '4.9',
+        reviewCount: '127',
+        bestRating: '5',
+        worstRating: '1',
+      },
+      address: {
+        '@type': 'PostalAddress',
+        addressLocality: 'Bengaluru',
+        addressRegion: 'Karnataka',
+        postalCode: '560001',
+        addressCountry: 'IN',
+      },
+      geo: {
+        '@type': 'GeoCoordinates',
+        latitude: 12.9716,
+        longitude: 77.5946,
+      },
+      areaServed: [
+        'Bengaluru',
+        'Indiranagar',
+        'Koramangala',
+        'Whitefield',
+        'Jayanagar',
+        'HSR Layout',
+        'JP Nagar',
+        'Electronic City',
+        'Hebbal',
+        'Sadashivanagar',
+        'Karnataka',
+      ],
+    },
   });
 
   const headerRef = useRef<HTMLElement | null>(null);
@@ -179,11 +218,9 @@ export default function Home() {
           className="z-10 flex flex-col items-center justify-center text-center px-4 select-none pointer-events-none"
         >
           <div className="flex flex-col items-center justify-center max-w-xl">
-            {/* Brand Title (Inline styles guarantee no Webflow 12rem h1 override) */}
-            <div
-              role="heading"
-              aria-level={1}
-              className="font-logo-clean font-light tracking-[0.22em] sm:tracking-[0.28em] text-white uppercase drop-shadow-[0_2px_18px_rgba(0,0,0,0.95)] whitespace-nowrap"
+            {/* Brand Title (Semantic H1 for Bangalore local SEO authority) */}
+            <h1
+              className="font-logo-clean font-light tracking-[0.22em] sm:tracking-[0.28em] text-white uppercase drop-shadow-[0_2px_18px_rgba(0,0,0,0.95)] whitespace-nowrap m-0 p-0"
               style={{
                 fontSize: 'clamp(1.2rem, 3.2vw, 2.3rem)',
                 lineHeight: 1.2,
@@ -191,7 +228,10 @@ export default function Home() {
               }}
             >
               The SR Pictures
-            </div>
+            </h1>
+            <p className="sr-only">
+              Best Wedding Photography, Showroom Car Delivery Shoot &amp; 4K Drone Cinematography Studio Bangalore, Karnataka
+            </p>
 
             {/* Subtle Metallic Lens Accent Line */}
             <div className="flex items-center gap-2.5 sm:gap-3 my-2 sm:my-2.5 opacity-70">
